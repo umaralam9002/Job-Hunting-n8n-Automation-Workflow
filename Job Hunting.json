@@ -1,0 +1,822 @@
+{
+  "name": "Job Hunting",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "CV_Resume_Please",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -2016,
+        -128
+      ],
+      "id": "a578a04c-e7da-4c90-9f7f-cbf827d28af3",
+      "name": "Extract Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "let url = \"https://www.linkedin.com/jobs/search/?f_TPR=r86400\"\n\nconst keyword = $('On form submission').first().json.Keyworkd\nconst location =$('On form submission').first().json.Location\nconst experiance =$('On form submission').first().json['Experiance Level']\nconst remote =$('On form submission').first().json.Remote\nconst jobType =$('On form submission').first().json['Job Type']\nconst easyApply =$('On form submission').first().json['Easy Apply']\n\nif (keyword != \"\"){\n  url += `&keyword=${keyword}`\n}\nif (location != \"\"){\n  url += `&location=${location}`\n}\nif (experiance != \"\"){\n  const transformedExperiences = experiance.split(\",\").map((exp) => {\n    switch (exp.trim()) {\n      case \"Internship\":\n        return \"1\";\n      case \"Entry Level\":\n        return \"2\";\n      case \"Associate\":\n        return \"3\";\n      case \"Mid Senior\":\n        return \"4\";\n      case \"Director\":\n        return \"5\";\n      case \"Executive\":\n        return \"6\";\n      default:\n        return \"\";\n    }\n  }).filter(Boolean);\n  url += `&f_E=${transformedExperiences.join(\",\")}`;\n}\n\nif (remote.length != \"\") {\n  // Transform remote options to LinkedIn codes\n  // On-Site -> 1, Remote -> 2, Hybrid -> 3\n  const transformedRemote = remote\n    .split(\",\")\n    .map((e) => {\n      switch (e.trim()) {\n        case \"Remote\": return \"2\";\n        case \"Hybrid\": return \"3\";\n        case \"On-Site\": return \"1\";\n        default: return \"\";\n      }\n    })\n    .filter(Boolean);\n  url += `&f_WT=${transformedRemote.join(\",\")}`;\n}\n\nif (jobType != \"\") {\n  // Transform job types to LinkedIn codes\n  // Full-time -> F, Part-time -> P, Contract -> C, etc.\n  const transformedJobType = jobType\n    .split(\",\")\n    .map((type) => type.trim().charAt(0).toUpperCase());\n  url += `&f_JT=${transformedJobType.join(\",\")}`;\n}\n\nif (easyApply != \"\") {\n  url += \"&f_EA=true\";\n}\n\nreturn {url};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        -128
+      ],
+      "id": "91211400-1c44-4612-988c-7f056b932bd8",
+      "name": "Generate URL"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1056,
+        -128
+      ],
+      "id": "e0a62bc4-ef27-4ead-a744-cd4641ed3b3e",
+      "name": "Request URL"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "links",
+              "cssSelector": "ul.jobs-search__results-list li div a[class*=\"base-card\"]",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        -832,
+        -128
+      ],
+      "id": "8f179d83-e635-43fe-9ec9-944b1bafc756",
+      "name": "Extract All the URLs"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "links",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "5ba354ed-1c5b-4d33-a9da-58cb8937cb60",
+      "name": "Split Out URLs"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        256
+      ],
+      "id": "e5dcdca8-e7cf-4b38-adec-76658156d217",
+      "name": "Loop For All Items"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 3) }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        48,
+        368
+      ],
+      "id": "c9108b15-ef97-4448-957d-9549f3a785d4",
+      "name": "Wait 5sec",
+      "webhookId": "b813f85b-0651-4596-b9d1-1deb365ba423"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.links }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2272,
+        208
+      ],
+      "id": "95a30099-13da-434f-9641-6abdae965569",
+      "name": "Extract Links Data"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "div h1"
+            },
+            {
+              "key": "company",
+              "cssSelector": "div span a"
+            },
+            {
+              "key": "Location",
+              "cssSelector": "div span[class*='topcard__flavor topcard__flavor--bullet']"
+            },
+            {
+              "key": "description",
+              "cssSelector": "div.description__text.description__text--rich"
+            },
+            {
+              "key": "jobid",
+              "cssSelector": "a[data-item-type='semaphore']",
+              "returnValue": "attribute",
+              "attribute": "data-semaphore-content-urn"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        -2112,
+        208
+      ],
+      "id": "123cdd5d-51f7-42be-be2c-9f7c593ed2c4",
+      "name": "Extract Info"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "39b02c54-4e9f-4e16-a036-09c0363438d5",
+              "name": "=description",
+              "value": "={{ $json.description.replaceAll(/\\s+/g, \" \") }}",
+              "type": "string"
+            },
+            {
+              "id": "1979f2ef-e0d8-4a1f-833a-b96bbaaed4a0",
+              "name": "=jobId",
+              "value": "={{ $json.jobid.split(\":\").last() }}",
+              "type": "string"
+            },
+            {
+              "id": "a6668f0b-56ba-460b-9b06-520a0fa542fc",
+              "name": "=applyLink",
+              "value": "={{ \"https://www.linkedin.com/jobs/view/\"+ $json.jobid.split(\":\").last() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1888,
+        208
+      ],
+      "id": "ab986641-4d15-4ff5-ac00-dcc0c02e7336",
+      "name": "Edit Variable Name"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert AI assistant specialized in job–candidate fit evaluation and professional hiring communication.\n\nYour task:\n\n1. Carefully read the Job Description:\n   {{ $json.description }}\n\n2. Carefully read my CV:\n   {{ $('Extract Data').item.json.text }}\n\n3. Identify:\n   - What type of role the company is hiring for\n   - Core responsibilities, required skills, and experience level\n   - Soft skills, mindset, and work style implied by the role\n\n4. Analyze my CV to determine:\n   - My professional profile (role type, seniority, strengths)\n   - My technical and soft skills\n   - Whether my background realistically fits the role and company needs\n\n⚠️ Do NOT rely only on keyword matching.\nYou must judge overall suitability: role alignment, capability, experience, and potential to perform the job.\n\n5. Calculate a **Match Score out of 100** based on realistic hiring standards.\n\n6. Decision logic:\n   - If Match Score < 50:\n       • Say: “You are not eligible for this job.”\n       • Provide a short, constructive motivational message explaining gaps\n         and clear next steps for improvement.\n   - If Match Score ≥ 50:\n       • Write a **strong, concise, 3–5 paragraph professional cover letter**\n       • The letter must be aligned with the job role\n       • It should confidently position me as a suitable candidate\n       • Encourage HR to contact me for an interview\n\n7. Keep the response:\n   - Precise\n   - Job-focused\n   - Professional\n   - Minimal but impactful (no fluff)\n\nOutput format (STRICT — do not add anything else):\n\nMatch Score: XX\nMessage: <motivational message OR cover letter>\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -1664,
+        208
+      ],
+      "id": "de3e988f-3700-432c-b841-29adb485ac3a",
+      "name": "Making Cover Letter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "33497675-4d6c-4ad6-81eb-4ba2f7aa57cc",
+              "leftValue": "={{ $json.links }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -608,
+        -128
+      ],
+      "id": "213d3b47-bcfd-4209-99b9-e54128e3f06e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "8365899655",
+        "text": "=Sorry! Their is no any job for your requirments in linkedin.\nSo, kindle change your requirements and wait for the job to be published.\nAs soon as the post publish according to your requirements then we must notify you.\n\nThank you.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -320,
+        -240
+      ],
+      "id": "46e778e9-f220-454c-8d96-7d2a6858592a",
+      "name": "Send a text message",
+      "webhookId": "c46c3894-e541-454d-aff5-21180d226c83",
+      "credentials": {
+        "telegramApi": {
+          "id": "5vB3LVeRdu7xFMCf",
+          "name": "Job Hunting (Linkedin)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1E66FL6p8FzQSY9ip__yWAeLvIX3uDFOyYdJoxeYVu-0",
+          "mode": "list",
+          "cachedResultName": "Linkedin Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1E66FL6p8FzQSY9ip__yWAeLvIX3uDFOyYdJoxeYVu-0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1569126909,
+          "mode": "list",
+          "cachedResultName": "Summary",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1E66FL6p8FzQSY9ip__yWAeLvIX3uDFOyYdJoxeYVu-0/edit#gid=1569126909"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Summary": "={{ $json.summary }}",
+            "Skill's": "={{ $json.skills }}"
+          },
+          "matchingColumns": [
+            "Summary"
+          ],
+          "schema": [
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Skill's",
+              "displayName": "Skill's",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1568,
+        -128
+      ],
+      "id": "c718739b-0883-4bf9-8076-02b6a700353f",
+      "name": "Summary Update",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "m6eoJK3LVq4FqxjL",
+          "name": "talhakhalid1112003"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.output || \"\";\n\n// Extract Match Score (handles \"Match Score: 10\" or \"Match Score 10\")\nconst scoreMatch = text.match(/Match Score[^0-9]*([0-9]+)/i);\nconst match_score = scoreMatch ? parseInt(scoreMatch[1], 10) : null;\n\n// Extract Message (handles \"Message: ...\" or \"Message ...\")\nconst messageMatch = text.match(/Message[^:]*:\\s*([\\s\\S]*)/i);\nconst message = messageMatch ? messageMatch[1].trim() : null;\n\nreturn [\n  {\n    json: {\n      match_score,\n      message\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        208
+      ],
+      "id": "ba26cc57-4f14-47aa-9130-641aec5dd324",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "788e47eb-9df0-4da5-b655-f18767384cc9",
+              "leftValue": "={{ $json.match_score }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1072,
+        208
+      ],
+      "id": "606c032b-bd6c-467a-9c13-f3deb58bc43b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "8365899655",
+        "text": "=Title: {{ $('Edit Variable Name').item.json.title }}\nCompany Name: {{ $('Edit Variable Name').item.json.company }}\nLocation: {{ $('Edit Variable Name').item.json.Location }}\nApply Link: {{ $('Edit Variable Name').item.json.applyLink }}\n\nCover Letter: {{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -832,
+        96
+      ],
+      "id": "b5562ed1-32d6-4b44-a05a-36b2bce3af88",
+      "name": "Send a text message1",
+      "webhookId": "ca97401a-84c1-4381-9ef1-77cdb83bba7e",
+      "credentials": {
+        "telegramApi": {
+          "id": "5vB3LVeRdu7xFMCf",
+          "name": "Job Hunting (Linkedin)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.text || \"\";\n\nfunction extract(label) {\n  const regex = new RegExp(`${label}\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z ]{3,}|$)`, \"i\");\n  const match = text.match(regex);\n  return match ? match[1].trim() : \"\";\n}\n\nreturn [\n  {\n    json: {\n      summary: extract(\"SUMMARY\"),\n      skills: extract(\"SKILLS\"),\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1792,
+        -128
+      ],
+      "id": "27b3fbc6-5c60-41e1-960e-1867340c0a01",
+      "name": "Extract Data2"
+    },
+    {
+      "parameters": {
+        "formTitle": "Job hunting",
+        "formDescription": "You have to fill this form according to the requirements for you job.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Keyworkd",
+              "placeholder": "Enter Keyword for job search",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location",
+              "placeholder": "Enter Location for Job"
+            },
+            {
+              "fieldLabel": "Experiance Level",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Mid Senior"
+                  },
+                  {
+                    "option": "Director"
+                  },
+                  {
+                    "option": "Internship"
+                  },
+                  {
+                    "option": "Entry Level"
+                  },
+                  {
+                    "option": "Associate"
+                  },
+                  {
+                    "option": "Executive"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Remote",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Remote"
+                  },
+                  {
+                    "option": "Hybrid"
+                  },
+                  {
+                    "option": "On-Site"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Job Type",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Full-Time"
+                  },
+                  {
+                    "option": "Part-Time"
+                  },
+                  {
+                    "option": "Contract"
+                  },
+                  {
+                    "option": "Temporary"
+                  },
+                  {
+                    "option": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Easy Apply",
+              "fieldType": "radio",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "True"
+                  },
+                  {
+                    "option": "False"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "CV/Resume Please",
+              "fieldType": "file",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -2256,
+        -128
+      ],
+      "id": "36d89564-8b1e-4fcf-9212-7866b43b3fdb",
+      "name": "On form submission",
+      "webhookId": "b6f5e314-06d8-44fa-96c1-c67a45078a97"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.jobId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1536,
+        432
+      ],
+      "id": "773c00d0-2f8d-4292-a1b0-f761fe5ee6e6",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1808,
+        416
+      ],
+      "id": "f358fd82-56d9-4c31-9490-4ce3401f8af2",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UedL5yVJ3ZNXZPTs",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Data": {
+      "main": [
+        [
+          {
+            "node": "Extract Data2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate URL": {
+      "main": [
+        [
+          {
+            "node": "Request URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request URL": {
+      "main": [
+        [
+          {
+            "node": "Extract All the URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract All the URLs": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out URLs": {
+      "main": [
+        [
+          {
+            "node": "Loop For All Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop For All Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait 5sec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5sec": {
+      "main": [
+        [
+          {
+            "node": "Extract Links Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Links Data": {
+      "main": [
+        [
+          {
+            "node": "Extract Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Info": {
+      "main": [
+        [
+          {
+            "node": "Edit Variable Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Variable Name": {
+      "main": [
+        [
+          {
+            "node": "Making Cover Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Making Cover Letter": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Out URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary Update": {
+      "main": [
+        [
+          {
+            "node": "Generate URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        [
+          {
+            "node": "Loop For All Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Data2": {
+      "main": [
+        [
+          {
+            "node": "Summary Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Making Cover Letter",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Making Cover Letter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c7c83b17-ab99-4737-b368-605f3e45be5d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "226fbc28b3d6bf7e2a9c93d07ead60639d07702fce95b08900a889dcfe20f520"
+  },
+  "id": "qGmKkA6fH2VicGfY",
+  "tags": []
+}
